@@ -27,5 +27,5 @@ jobs:
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: renice-shot-26.4
+          name: renice-shot-26.4.1
           path: build/libs/
