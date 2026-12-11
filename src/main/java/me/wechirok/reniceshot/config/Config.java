@@ -25,16 +25,24 @@
 
 package me.wechirok.reniceshot.config;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import me.wechirok.reniceshot.ReniceShot;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.util.FileUtil;
+import net.minecraft.util.Util;
 import org.apache.logging.log4j.LogManager;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.Properties;
+import java.util.regex.Pattern;
 
 public class Config {
 
@@ -49,24 +57,60 @@ public class Config {
     public static FileFormat CAPTURE_FILE_FORMAT = FileFormat.PNG;
 
     private static final Path CONFIG = FabricLoader.getInstance().getConfigDir().resolve("renice-shot.properties");
+    private static final String TIME_SAMPLE = Util.getFilenameFormattedDateTime();
+    private static final Pattern INVALID_CHARS = Pattern.compile("[\\p{Cntrl}<>:\"/\\\\|?*]");
 
     static {
+        Properties properties = new Properties();
         try (BufferedReader reader = Files.newBufferedReader(CONFIG)) {
-            Properties properties = new Properties();
             properties.load(reader);
-
-            Config.CUSTOM_FILE_NAME = properties.getProperty("custom_file_name", "huge_%time%");
-            Config.OVERRIDE_SCREENSHOT_KEY = Boolean.parseBoolean(properties.getProperty("override_screenshot_key"));
-            Config.OVERRIDE_MOD_SCREENSHOTS = Boolean.parseBoolean(properties.getProperty("override_mod_screenshots"));
-            Config.HIDE_HUD = Boolean.parseBoolean(properties.getProperty("hide_hud"));
-            Config.SAVE_FILE = Boolean.parseBoolean(properties.getProperty("save_file"));
-            Config.CAPTURE_WIDTH = Integer.parseInt(properties.getProperty("width"));
-            Config.CAPTURE_HEIGHT = Integer.parseInt(properties.getProperty("height"));
-            Config.CAPTURE_DELAY = Integer.parseInt(properties.getProperty("delay"));
-            Config.CAPTURE_FILE_FORMAT = FileFormat.valueOf(properties.getProperty("file_format"));
-        } catch (Exception ignored) {
+        } catch (NoSuchFileException missing) {
             save();
+        } catch (IOException | IllegalArgumentException exception) {
+            LogManager.getLogger(ReniceShot.class).warn("Could not read {}", CONFIG, exception);
         }
+
+        String name = properties.getProperty("custom_file_name", CUSTOM_FILE_NAME);
+        if (isValidFileName(name)) {
+            CUSTOM_FILE_NAME = name;
+        }
+        OVERRIDE_SCREENSHOT_KEY = Boolean.parseBoolean(properties.getProperty("override_screenshot_key"));
+        OVERRIDE_MOD_SCREENSHOTS = Boolean.parseBoolean(properties.getProperty("override_mod_screenshots"));
+        HIDE_HUD = Boolean.parseBoolean(properties.getProperty("hide_hud"));
+        SAVE_FILE = !"false".equalsIgnoreCase(properties.getProperty("save_file"));
+        CAPTURE_WIDTH = readInt(properties, "width", CAPTURE_WIDTH, 1, 65535);
+        CAPTURE_HEIGHT = readInt(properties, "height", CAPTURE_HEIGHT, 1, 65535);
+        CAPTURE_DELAY = readInt(properties, "delay", CAPTURE_DELAY, 3, Integer.MAX_VALUE);
+        String format = properties.getProperty("file_format", CAPTURE_FILE_FORMAT.name());
+        try {
+            CAPTURE_FILE_FORMAT = FileFormat.valueOf(format.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            LogManager.getLogger(ReniceShot.class).warn("Unknown screenshot format {}", format);
+        }
+    }
+
+    private static int readInt(Properties properties, String key, int fallback, int min, int max) {
+        try {
+            int value = Integer.parseInt(properties.getProperty(key, Integer.toString(fallback)));
+            return value >= min && value <= max ? value : fallback;
+        } catch (NumberFormatException exception) {
+            return fallback;
+        }
+    }
+
+    public static int maxCaptureSize() {
+        return Math.min(65535, RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize());
+    }
+
+    static boolean isValidFileName(String name) {
+        return !name.isBlank() && !INVALID_CHARS.matcher(name).find() && FileUtil.isPathPartPortable(name)
+                && name.replace("%time%", TIME_SAMPLE).length() + CAPTURE_FILE_FORMAT.extension().length() <= 255;
+    }
+
+    public static String screenshotName(String time, String world) {
+        String safeWorld = world == null ? "no_world" : INVALID_CHARS.matcher(world).replaceAll("_");
+        String name = CUSTOM_FILE_NAME.replace("%time%", time).replace("%world%", safeWorld);
+        return FileUtil.isPathPartPortable(name) ? name : "_" + name;
     }
 
     static void save() {
@@ -81,10 +125,26 @@ public class Config {
         properties.put("delay", String.valueOf(Config.CAPTURE_DELAY));
         properties.put("file_format", String.valueOf(Config.CAPTURE_FILE_FORMAT));
 
-        try (BufferedWriter writer = Files.newBufferedWriter(CONFIG)) {
-            properties.store(writer, "Renice Shot screenshot config");
+        try {
+            writeConfig(properties);
         } catch (IOException exception) {
-            LogManager.getLogger(ReniceShot.class).error(exception.getMessage(), exception);
+            LogManager.getLogger(ReniceShot.class).error("Could not save {}", CONFIG, exception);
+        }
+    }
+
+    private static void writeConfig(Properties properties) throws IOException {
+        Path temp = Files.createTempFile(CONFIG.getParent(), "renice-shot", ".tmp");
+        try {
+            try (BufferedWriter writer = Files.newBufferedWriter(temp)) {
+                properties.store(writer, "Renice Shot screenshot config");
+            }
+            try {
+                Files.move(temp, CONFIG, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException exception) {
+                Files.move(temp, CONFIG, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
         }
     }
 }

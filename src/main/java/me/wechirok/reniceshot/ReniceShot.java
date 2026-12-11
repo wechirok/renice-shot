@@ -30,10 +30,11 @@ import me.wechirok.reniceshot.capture.CaptureTask;
 import me.wechirok.reniceshot.config.Config;
 import me.wechirok.reniceshot.config.FileFormat;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.minecraft.util.Util;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.StringUtil;
+import net.minecraft.util.Util;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -99,6 +100,10 @@ public class ReniceShot {
             FileFormat fileFormat = fileName == null ? Config.CAPTURE_FILE_FORMAT : FileFormat.PNG;
 
             try {
+                int maxSize = Config.maxCaptureSize();
+                if (Config.CAPTURE_WIDTH > maxSize || Config.CAPTURE_HEIGHT > maxSize) {
+                    throw new IllegalArgumentException("Capture dimensions exceed the texture size limit of " + maxSize);
+                }
                 if (downscale < 1 || Config.CAPTURE_WIDTH % downscale != 0 || Config.CAPTURE_HEIGHT % downscale != 0) {
                     throw new IllegalArgumentException("Capture size must be divisible by the downscale factor");
                 }
@@ -200,13 +205,11 @@ public class ReniceShot {
             world = client.getCurrentServer().name;
         }
 
-        String prefix = Config.CUSTOM_FILE_NAME
-                .replace("%time%", Util.getFilenameFormattedDateTime())
-                .replace("%world%", world != null ? world : "no_world");
+        String prefix = Config.screenshotName(Util.getFilenameFormattedDateTime(), world);
 
         for (int index = 1; ; index++) {
-            String suffix = index == 1 ? "" : "_" + index;
-            Path file = dir.resolve(prefix + suffix + fileFormat.extension());
+            String suffix = (index == 1 ? "" : "_" + index) + fileFormat.extension();
+            Path file = dir.resolve(StringUtil.truncateStringIfNecessary(prefix, 255 - suffix.length(), false) + suffix);
 
             if (!saveFile) {
                 if (!Files.exists(file)) {

@@ -25,7 +25,6 @@
 
 package me.wechirok.reniceshot.config;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
@@ -33,6 +32,8 @@ import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import me.shedaniel.clothconfig2.gui.entries.IntegerListEntry;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+
+import java.util.Optional;
 
 public class ClothConfigBridge implements ConfigScreenFactory<Screen> {
 
@@ -44,19 +45,24 @@ public class ClothConfigBridge implements ConfigScreenFactory<Screen> {
                 .setParentScreen(parent);
         ConfigEntryBuilder entryBuilder = builder.entryBuilder();
         ConfigCategory category = builder.getOrCreateCategory(Component.translatable("renice-shot.config.category"));
+        int maxSize = Config.maxCaptureSize();
 
         category.addEntry(entryBuilder.startStrField(Component.translatable("renice-shot.config.custom_file_name"), Config.CUSTOM_FILE_NAME)
                 .setTooltip(Component.translatable("renice-shot.config.custom_file_name.tooltip"))
+                .setErrorSupplier(name -> Config.isValidFileName(name) ? Optional.empty()
+                        : Optional.of(Component.translatable("renice-shot.config.invalid_file_name")))
                 .setDefaultValue("huge_%time%")
                 .setSaveConsumer(b -> Config.CUSTOM_FILE_NAME = b)
                 .build());
 
-        category.addEntry(entryBuilder.startBooleanToggle(Component.translatable("renice-shot.config.override_screenshot_key"), Config.OVERRIDE_SCREENSHOT_KEY)
+        category.addEntry(entryBuilder.startBooleanToggle(Component.translatable("renice-shot.config.override_screenshot_key.short"), Config.OVERRIDE_SCREENSHOT_KEY)
+                .setTooltip(Component.translatable("renice-shot.config.override_screenshot_key"))
                 .setDefaultValue(false)
                 .setSaveConsumer(b -> Config.OVERRIDE_SCREENSHOT_KEY = b)
                 .build());
 
-        category.addEntry(entryBuilder.startBooleanToggle(Component.translatable("renice-shot.config.override_mod_screenshots"), Config.OVERRIDE_MOD_SCREENSHOTS)
+        category.addEntry(entryBuilder.startBooleanToggle(Component.translatable("renice-shot.config.override_mod_screenshots.short"), Config.OVERRIDE_MOD_SCREENSHOTS)
+                .setTooltip(Component.translatable("renice-shot.config.override_mod_screenshots"))
                 .setDefaultValue(false)
                 .setSaveConsumer(b -> Config.OVERRIDE_MOD_SCREENSHOTS = b)
                 .build());
@@ -74,7 +80,7 @@ public class ClothConfigBridge implements ConfigScreenFactory<Screen> {
         IntegerListEntry width = entryBuilder.startIntField(Component.translatable("renice-shot.config.width"), Config.CAPTURE_WIDTH)
                 .setDefaultValue(3840)
                 .setMin(1)
-                .setMax(Math.min(65535, RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize()))
+                .setMax(maxSize)
                 .setSaveConsumer(i -> Config.CAPTURE_WIDTH = i)
                 .build();
         category.addEntry(width);
@@ -82,12 +88,12 @@ public class ClothConfigBridge implements ConfigScreenFactory<Screen> {
         IntegerListEntry height = entryBuilder.startIntField(Component.translatable("renice-shot.config.height"), Config.CAPTURE_HEIGHT)
                 .setDefaultValue(2160)
                 .setMin(1)
-                .setMax(Math.min(65535, RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize()))
+                .setMax(maxSize)
                 .setSaveConsumer(i -> Config.CAPTURE_HEIGHT = i)
                 .build();
         category.addEntry(height);
 
-        category.addEntry(new ScalingPresetEntry(220, width, height));
+        category.addEntry(new ScalingPresetEntry(width, height));
 
         category.addEntry(entryBuilder.startIntField(Component.translatable("renice-shot.config.delay"), Config.CAPTURE_DELAY)
                 .setTooltip(Component.translatable("renice-shot.config.delay.tooltip"))

@@ -35,29 +35,21 @@ import net.minecraft.util.Unit;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 public class ScalingPresetEntry extends AbstractConfigListEntry<Unit> {
 
     private final List<Button> children;
-    private final int width;
 
-    @SuppressWarnings("deprecation")
-    public ScalingPresetEntry(int myWidth, IntegerListEntry widthConfig, IntegerListEntry heightConfig) {
+    public ScalingPresetEntry(IntegerListEntry widthConfig, IntegerListEntry heightConfig) {
         super(Component.empty(), false);
-
         this.children = IntStream.rangeClosed(1, 4)
-                .mapToObj(scaleFactor -> (Button) new Button.Plain(0, 0, 0, 20, Component.literal(scaleFactor + "x"), button -> {
-                    int width = Minecraft.getInstance().getWindow().getWidth() * scaleFactor;
-                    int height = Minecraft.getInstance().getWindow().getHeight() * scaleFactor;
-
-                    widthConfig.setValue(Integer.toString(width));
-                    heightConfig.setValue(Integer.toString(height));
-                }, Supplier::get) {
-                })
+                .mapToObj(scale -> Button.builder(Component.literal(scale + "x"), button -> {
+                    var window = Minecraft.getInstance().getWindow();
+                    widthConfig.setValue(Integer.toString(window.getWidth() * scale));
+                    heightConfig.setValue(Integer.toString(window.getHeight() * scale));
+                }).build())
                 .toList();
-        this.width = myWidth;
     }
 
     @Override
@@ -75,20 +67,17 @@ public class ScalingPresetEntry extends AbstractConfigListEntry<Unit> {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean isHovered, float delta) {
-        super.extractRenderState(graphics, index, y, x, entryWidth, entryHeight, mouseX, mouseY, isHovered, delta);
+    public void extractRenderState(GuiGraphicsExtractor graphics, int index, int y, int x, int entryWidth, int entryHeight, boolean isHovered) {
+        super.extractRenderState(graphics, index, y, x, entryWidth, entryHeight, isHovered);
 
-        int totalGap = (this.children.size() - 1) * 4;
-        int childWidth = (this.width - totalGap) / this.children.size();
-
+        int width = Math.min(220, entryWidth);
+        int left = x + (entryWidth - width) / 2;
+        int childWidth = (width - 4 * (children.size() - 1)) / children.size();
         for (int i = 0; i < children.size(); i++) {
             Button child = children.get(i);
-            child.active = this.isEditable();
-            child.setX(x + entryWidth / 2 - this.width / 2 + i * (childWidth + 4));
-            child.setY(y);
-            child.setWidth(childWidth - 2);
-
-            child.extractRenderState(graphics, mouseX, mouseY, delta);
+            child.active = isEditable();
+            child.setRectangle(childWidth, 20, left + i * (childWidth + 4), y);
+            child.extractRenderState(graphics);
         }
     }
 

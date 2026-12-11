@@ -28,6 +28,9 @@ package me.wechirok.reniceshot.config;
 import com.terraformersmc.modmenu.api.ConfigScreenFactory;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.AlertScreen;
+import net.minecraft.network.chat.Component;
 
 public class ModMenuBridge implements ModMenuApi {
 
@@ -35,8 +38,10 @@ public class ModMenuBridge implements ModMenuApi {
     public ConfigScreenFactory<?> getModConfigScreenFactory() {
         if (FabricLoader.getInstance().isModLoaded("cloth-config")) {
             return new ClothConfigBridge();
-        } else {
-            return InstallClothConfigScreen::new;
         }
+        return parent -> new AlertScreen(
+                () -> Minecraft.getInstance().gui.setScreen(parent),
+                Component.translatable("renice-shot.config.title"),
+                Component.translatable("renice-shot.config.install_cloth_config"));
     }
 }
