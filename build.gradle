@@ -9,7 +9,6 @@ String minecraft_version = providers.gradleProperty("minecraft_version").get()
 version = release_version ?: providers.gradleProperty("mod_version").get()
 
 String mod_version = version.toString()
-String release_tag = mod_version.replace("+", "%2B")
 String minecraft_dependency = providers.gradleProperty("minecraft_dependency").get()
 String curseforge_minecraft_version = System.getenv("CURSEFORGE_MINECRAFT_VERSION")?.trim()
         ?: providers.gradleProperty('curseforge_minecraft_version').get()
@@ -73,7 +72,7 @@ processResources {
 
 publishMods {
     displayName = "Renice Shot ${project.version}"
-    changelog = "View changelog at [the release page](https://github.com/wechirok/renice-shot/releases/tag/${release_tag})."
+    changelog = providers.gradleProperty("mod_changelog").get()
     dryRun = providers.environmentVariable("PUBLISH_DRY_RUN").orElse("false").get().toBoolean()
 
     type = STABLE
