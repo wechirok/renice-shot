@@ -25,9 +25,11 @@
 
 package me.wechirok.reniceshot.mixins;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.renderpearl.api.device.GpuSurface;
 import me.wechirok.reniceshot.ReniceShot;
 import me.wechirok.reniceshot.config.Config;
 import net.minecraft.client.Minecraft;
@@ -40,6 +42,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public class MinecraftClientMixin {
+
+    @WrapWithCondition(method = "renderFrame", at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;acquireNextTexture()V"), require = 0)
+    private boolean shouldAcquireWindowTexture(GpuSurface surface) {
+        return !ReniceShot.isInCapture();
+    }
 
     @Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render", shift = At.Shift.AFTER))
     private void postRender(CallbackInfo callbackInfo) {
