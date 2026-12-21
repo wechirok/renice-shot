@@ -12,10 +12,9 @@ String minecraft_version = providers.gradleProperty("minecraft_version")
 if (!(minecraft_version in ["26.2", "26.3"])) {
     throw new GradleException("Unsupported Minecraft version: ${minecraft_version}")
 }
-version = release_version ?: "1.2.1+mc${minecraft_version}"
+version = release_version ?: "1.2.2+mc${minecraft_version}"
 
 String mod_version = version.toString()
-String release_tag = mod_version.replace("+", "%2B")
 String minecraft_dependency = minecraft_version
 String curseforge_minecraft_version = System.getenv("CURSEFORGE_MINECRAFT_VERSION")?.trim()
         ?: (minecraft_version.contains("-") ? "${minecraft_version.substring(0, minecraft_version.indexOf('-'))}-snapshot" : minecraft_version)
@@ -79,7 +78,7 @@ processResources {
 
 publishMods {
     displayName = "Renice Shot ${project.version}"
-    changelog = "View changelog at [the release page](https://github.com/wechirok/renice-shot/releases/tag/${release_tag})."
+    changelog = providers.gradleProperty("mod_changelog").get()
     dryRun = providers.environmentVariable("PUBLISH_DRY_RUN").orElse("false").get().toBoolean()
 
     if (mod_version.contains("alpha")) {

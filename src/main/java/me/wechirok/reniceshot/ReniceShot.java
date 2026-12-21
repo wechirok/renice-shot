@@ -106,7 +106,6 @@ public class ReniceShot {
                 pendingCaptures.add(new CaptureTask(minecraft, file, saveFile, fileFormat, downscale,
                         fileName == null && saveFile, messageReceiver,
                         saveFile && fileFormat == FileFormat.PNG ? capture : null));
-                beginNextCapture();
             } catch (IOException | RuntimeException exception) {
                 reportFailure(exception, messageReceiver);
             }
@@ -132,6 +131,7 @@ public class ReniceShot {
     public static void onRenderPreOrPost() {
         CaptureTask currentTask = task;
         if (currentTask == null) {
+            beginNextCapture();
             return;
         }
 
@@ -162,7 +162,6 @@ public class ReniceShot {
                 task = null;
             }
             refresh();
-            beginNextCapture();
         }
     }
 

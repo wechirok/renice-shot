@@ -25,21 +25,31 @@
 
 package me.wechirok.reniceshot.mixins;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.platform.InputConstants;
 import me.wechirok.reniceshot.ReniceShot;
 import me.wechirok.reniceshot.config.Config;
 import net.minecraft.client.Minecraft;
 import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
 public class MinecraftClientMixin {
+
+    @WrapWithCondition(method = "renderFrame", at = {
+            @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/GpuSurface;acquireNextTexture()V"),
+            @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/device/GpuSurface;acquireNextTexture()V")
+    }, require = 0)
+    private boolean shouldAcquireWindowTexture(@Coerce Object surface) {
+        return !ReniceShot.isInCapture();
+    }
 
     @Inject(method = "renderFrame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;render", shift = At.Shift.AFTER))
     private void postRender(CallbackInfo callbackInfo) {
